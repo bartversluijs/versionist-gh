@@ -68,8 +68,18 @@ function run_versionist () {
     TAG_CREATED=$(create_tag_if_not_exists "$CURRENT_VERSION")
   fi
 
-  # Run versionist
-  versionist $@
+  # Run versionist. When no commit since the last version has a change type, there is nothing to
+  # version: versionist exits with an error, but that isn't a failure. Keep updated=false and stop.
+  local OUTPUT
+  if ! OUTPUT=$(versionist $@ 2>&1); then
+    echo "$OUTPUT"
+    if grep -q "No commits were annotated with a change type" <<< "$OUTPUT"; then
+      echo "No commits with a change type since $CURRENT_VERSION, nothing to version."
+      return 0
+    fi
+    return 1
+  fi
+  echo "$OUTPUT"
   local NEW_VERSION="v$(get_version)"
   echo "New version: $NEW_VERSION"
 
